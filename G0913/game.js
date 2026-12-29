@@ -21,24 +21,18 @@
   const W = canvas.width;
   const H = canvas.height;
 
-  const LEVEL_CONSTRAINTS = {
-    1: {
-      calcifyingBarriersActive: false,
-      growRate: 0,
-      dissolveRate: 0,
-    },
-    2: {
-      calcifyingBarriersActive: true,
-      growRate: 0.22,
-      dissolveRate: 0.25,
-    },
-  };
-
   const LEVEL_CONFIGS = {
     1: {
       lanes: [190, 350],
       tidePeriod: 8.0,
       goalTime: 10.0,
+      warningLeadTime: 1.5,
+      chargeDrainRate: 10,
+      chargeRecoverRate: 8,
+      calcifyingBarriersActive: false,
+      growRate: 0,
+      dissolveRate: 0,
+      calcificationLimit: 1.0,
       rotors: [
         { x: 300, y: 190, radius: 42, polarity: 1 },
         { x: 540, y: 350, radius: 42, polarity: 1 },
@@ -49,6 +43,13 @@
       lanes: [145, 270, 395],
       tidePeriod: 6.0,
       goalTime: 12.0,
+      warningLeadTime: 1.5,
+      chargeDrainRate: 12,
+      chargeRecoverRate: 9,
+      calcifyingBarriersActive: true,
+      growRate: 0.20,
+      dissolveRate: 0.28,
+      calcificationLimit: 1.0,
       rotors: [
         { x: 250, y: 145, radius: 38, polarity: 1 },
         { x: 460, y: 270, radius: 40, polarity: -1 },
@@ -259,12 +260,13 @@
   function update(dt) {
     if (!state.running || state.levelComplete) return;
 
+    const cfg = LEVEL_CONFIGS[state.level];
     state.time += dt;
     const cyclePos = (state.time % (state.tidePeriod * 2)) / state.tidePeriod;
     state.tideDir = cyclePos < 1 ? 1 : -1;
     const phaseProgress = cyclePos % 1;
     const timeToFlip = (1 - phaseProgress) * state.tidePeriod;
-    state.tideWarning = timeToFlip <= 1.5;
+    state.tideWarning = timeToFlip <= cfg.warningLeadTime;
 
     // Spawn current particles
     if (state.particles.length < 110 && Math.random() < 0.45) {
@@ -305,23 +307,22 @@
       state.uninterruptedFlowTime = 0;
     }
 
-    // Update calcifying barriers (Level 2 constraint stored separately)
-    const constraint = LEVEL_CONSTRAINTS[state.level];
-    if (constraint.calcifyingBarriersActive) {
+    // Update calcifying barriers (limits sourced from LEVEL_CONFIGS)
+    if (cfg.calcifyingBarriersActive) {
       state.barriers.forEach((barrier, idx) => {
         const laneRotor = state.rotors[idx];
         const laneAligned = laneRotor && laneRotor.polarity === state.tideDir;
         if (laneAligned) {
           barrier.calcification = Math.max(
             0.05,
-            barrier.calcification - dt * constraint.dissolveRate
+            barrier.calcification - dt * cfg.dissolveRate
           );
         } else {
           barrier.calcification = Math.min(
-            1.0,
-            barrier.calcification + dt * constraint.growRate
+            cfg.calcificationLimit,
+            barrier.calcification + dt * cfg.growRate
           );
-          if (barrier.calcification >= 1.0 && !state.levelComplete) {
+          if (barrier.calcification >= cfg.calcificationLimit && !state.levelComplete) {
             state.levelComplete = true;
             state.result = "fail";
             showResultOverlay(
@@ -335,10 +336,10 @@
 
     // Update reef charge & score
     if (alignmentRatio >= 0.66) {
-      state.reefCharge = Math.min(100, state.reefCharge + dt * 8);
+      state.reefCharge = Math.min(100, state.reefCharge + dt * cfg.chargeRecoverRate);
       state.score += Math.round(dt * 25 * alignmentRatio);
     } else {
-      state.reefCharge = Math.max(0, state.reefCharge - dt * 10);
+      state.reefCharge = Math.max(0, state.reefCharge - dt * cfg.chargeDrainRate);
       if (state.reefCharge <= 0 && !state.levelComplete) {
         state.levelComplete = true;
         state.result = "fail";
