@@ -238,3 +238,14 @@ body {
 .overlay-card strong {
   color: var(--text-main);
 }
+
+.overlay-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.hidden {
+  display: none !important;
+}

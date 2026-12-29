@@ -5,6 +5,7 @@
   const startBtn = document.getElementById("start-btn");
   const retryBtn = document.getElementById("retry-btn");
   const overlayStartBtn = document.getElementById("overlay-start-btn");
+  const overlayNextBtn = document.getElementById("overlay-next-btn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = overlay.querySelector("h2");
   const overlayBody = overlay.querySelector("p");
@@ -19,13 +20,42 @@
 
   const W = canvas.width;
   const H = canvas.height;
-  const GOAL_UNINTERRUPTED = 10.0;
+
+  const LEVEL_CONFIGS = {
+    1: {
+      lanes: [190, 350],
+      tidePeriod: 8.0,
+      goalTime: 10.0,
+      rotors: [
+        { x: 300, y: 190, radius: 42, polarity: 1 },
+        { x: 540, y: 350, radius: 42, polarity: 1 },
+      ],
+      barriers: [],
+    },
+    2: {
+      lanes: [145, 270, 395],
+      tidePeriod: 6.0,
+      goalTime: 12.0,
+      rotors: [
+        { x: 250, y: 145, radius: 38, polarity: 1 },
+        { x: 460, y: 270, radius: 40, polarity: -1 },
+        { x: 250, y: 395, radius: 38, polarity: 1 },
+      ],
+      barriers: [
+        { x: 645, y: 145, radius: 26, calcification: 0.25 },
+        { x: 645, y: 270, radius: 26, calcification: 0.25 },
+        { x: 645, y: 395, radius: 26, calcification: 0.25 },
+      ],
+    },
+  };
 
   const state = {
+    level: 1,
     running: false,
     time: 0,
     lastTs: 0,
     tidePeriod: 8.0, // seconds per half-cycle
+    goalTime: 10.0,
     tideDir: 1, // 1 = flood (rightward), -1 = ebb (leftward)
     score: 0,
     reefCharge: 100,
@@ -36,7 +66,7 @@
     hintDismissed: false,
     particles: [],
     rotors: [],
-    barriers: [], // Later hazards kept inactive in introductory scene
+    barriers: [],
     core: { x: W - 105, y: H / 2, radius: 42, pulse: 0 },
   };
 
@@ -75,7 +105,10 @@
   }
 
   function initEntities() {
+    const cfg = LEVEL_CONFIGS[state.level];
     state.time = 0;
+    state.tidePeriod = cfg.tidePeriod;
+    state.goalTime = cfg.goalTime;
     state.tideDir = 1;
     state.score = 0;
     state.reefCharge = 100;
@@ -83,25 +116,18 @@
     state.uninterruptedFlowTime = 0;
     state.levelComplete = false;
     state.result = null;
-    state.hintDismissed = false;
+    state.hintDismissed = state.level > 1;
     state.particles = [];
+    heldKeys.clear();
 
-    // Introductory two-node commutator along bioluminescent reef shelves
-    if (state.rotors.length === 0) {
-      state.rotors = [
-        createCommutatorNode(300, 190, 42, 1),
-        createCommutatorNode(540, 350, 42, 1),
-      ];
-    } else {
-      resetInteractiveObjects();
-    }
-
-    // Later hazards (calcifying tide barriers) remain inactive in Step 04
-    state.barriers = [];
+    state.rotors = cfg.rotors.map((r) =>
+      createCommutatorNode(r.x, r.y, r.radius, r.polarity)
+    );
+    state.barriers = cfg.barriers.map((b) => ({ ...b }));
   }
 
   function spawnParticle() {
-    const lanes = [190, 350];
+    const lanes = LEVEL_CONFIGS[state.level].lanes;
     const laneY = lanes[Math.floor(Math.random() * lanes.length)];
     const fromLeft = state.tideDir === 1;
     state.particles.push({
@@ -116,10 +142,17 @@
   }
 
   function showResultOverlay(isWin, reason) {
-    overlayTitle.textContent = isWin ? "Level 1 Complete" : "Simulation Failed";
+    overlayTitle.textContent = isWin
+      ? `Level ${state.level} Complete`
+      : "Simulation Failed";
     overlayTitle.style.color = isWin ? "#5effb3" : "#ff6b8b";
     overlayBody.textContent = reason;
     overlayStartBtn.textContent = "Retry";
+    if (isWin && state.level === 1) {
+      overlayNextBtn.classList.remove("hidden");
+    } else {
+      overlayNextBtn.classList.add("hidden");
+    }
     overlay.classList.remove("hidden");
   }
 
@@ -127,6 +160,7 @@
     initEntities();
     state.running = true;
     overlay.classList.add("hidden");
+    overlayNextBtn.classList.add("hidden");
     startBtn.textContent = "Restart";
     retryBtn.disabled = false;
   }
@@ -175,6 +209,8 @@
       swapBrushes(state.rotors[0]);
     } else if (e.code === "Digit2") {
       swapBrushes(state.rotors[1]);
+    } else if (e.code === "Digit3") {
+      swapBrushes(state.rotors[2]);
     } else if (e.code === "KeyR" && !retryBtn.disabled) {
       startGame();
     }
@@ -200,6 +236,10 @@
   startBtn.addEventListener("click", startGame);
   retryBtn.addEventListener("click", startGame);
   overlayStartBtn.addEventListener("click", startGame);
+  overlayNextBtn.addEventListener("click", () => {
+    state.level = 2;
+    startGame();
+  });
 
   function update(dt) {
     if (!state.running || state.levelComplete) return;
@@ -231,16 +271,16 @@
     const alignmentRatio = alignedCount / state.rotors.length;
     state.dcFlow = Math.round(alignmentRatio * 100);
 
-    // Track uninterrupted forward current (Level 1 rule)
+    // Track uninterrupted forward current
     if (alignmentRatio === 1) {
       state.uninterruptedFlowTime += dt;
-      if (state.uninterruptedFlowTime >= GOAL_UNINTERRUPTED) {
-        state.uninterruptedFlowTime = GOAL_UNINTERRUPTED;
+      if (state.uninterruptedFlowTime >= state.goalTime) {
+        state.uninterruptedFlowTime = state.goalTime;
         state.levelComplete = true;
         state.result = "win";
         showResultOverlay(
           true,
-          `Sustained ${GOAL_UNINTERRUPTED.toFixed(1)}s of uninterrupted direct current! Score: ${state.score}.`
+          `Sustained ${state.goalTime.toFixed(1)}s of uninterrupted direct current! Score: ${state.score}.`
         );
       }
     } else {
@@ -279,7 +319,7 @@
       const p = state.particles[i];
 
       // Gentle reef-shelf channel restoring force
-      const nearestLane = [190, 350].reduce((prev, curr) =>
+      const nearestLane = LEVEL_CONFIGS[state.level].lanes.reduce((prev, curr) =>
         Math.abs(curr - p.y) < Math.abs(prev - p.y) ? curr : prev
       );
       p.vy += (nearestLane - p.y) * 1.4 * dt;
@@ -340,7 +380,7 @@
     tidePhaseEl.textContent = state.tideDir === 1 ? "FLOOD →" : "← EBB";
     tidePhaseEl.style.color = state.tideDir === 1 ? "#2de2e6" : "#ffd166";
     dcFlowEl.textContent = `${state.dcFlow}%`;
-    uninterruptedFlowEl.textContent = `${Math.min(GOAL_UNINTERRUPTED, state.uninterruptedFlowTime).toFixed(1)} / ${GOAL_UNINTERRUPTED.toFixed(1)}s`;
+    uninterruptedFlowEl.textContent = `${Math.min(state.goalTime, state.uninterruptedFlowTime).toFixed(1)} / ${state.goalTime.toFixed(1)}s`;
     uninterruptedFlowEl.style.color = state.levelComplete
       ? "#5effb3"
       : state.uninterruptedFlowTime > 0
@@ -374,8 +414,8 @@
     ctx.closePath();
     ctx.fill();
 
-    // Bioluminescent reef shelves (two-node introductory channels)
-    const lanes = [190, 350];
+    // Bioluminescent reef shelves (channels)
+    const lanes = LEVEL_CONFIGS[state.level].lanes;
     for (const y of lanes) {
       ctx.strokeStyle = "rgba(45, 226, 230, 0.16)";
       ctx.lineWidth = 48;
