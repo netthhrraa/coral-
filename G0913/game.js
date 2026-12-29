@@ -25,10 +25,11 @@
     score: 0,
     reefCharge: 100,
     dcFlow: 0,
+    hintDismissed: false,
     particles: [],
     rotors: [],
-    barriers: [],
-    core: { x: W - 95, y: H / 2, radius: 38, pulse: 0 },
+    barriers: [], // Later hazards kept inactive in introductory scene
+    core: { x: W - 105, y: H / 2, radius: 42, pulse: 0 },
   };
 
   function initEntities() {
@@ -37,25 +38,21 @@
     state.score = 0;
     state.reefCharge = 100;
     state.dcFlow = 0;
+    state.hintDismissed = false;
     state.particles = [];
 
-    // Three commutator rotors along the bioluminescent reef channels
+    // Introductory two-node commutator along bioluminescent reef shelves
     state.rotors = [
-      { x: 240, y: 155, radius: 36, angle: 0, polarity: 1, speed: 0 },
-      { x: 450, y: 270, radius: 40, angle: 0, polarity: 1, speed: 0 },
-      { x: 240, y: 385, radius: 36, angle: 0, polarity: 1, speed: 0 },
+      { x: 300, y: 190, radius: 42, angle: 0, polarity: 1, speed: 0 },
+      { x: 540, y: 350, radius: 42, angle: 0, polarity: 1, speed: 0 },
     ];
 
-    // Calcifying tide barriers that grow when polarity mismatches tide
-    state.barriers = [
-      { x: 630, y: 155, radius: 26, calcification: 0.2 },
-      { x: 630, y: 270, radius: 26, calcification: 0.2 },
-      { x: 630, y: 385, radius: 26, calcification: 0.2 },
-    ];
+    // Later hazards (calcifying tide barriers) remain inactive in Step 03
+    state.barriers = [];
   }
 
   function spawnParticle() {
-    const lanes = [155, 270, 385];
+    const lanes = [190, 350];
     const laneY = lanes[Math.floor(Math.random() * lanes.length)];
     const fromLeft = state.tideDir === 1;
     state.particles.push({
@@ -94,8 +91,11 @@
     for (const rotor of state.rotors) {
       const dx = mx - rotor.x;
       const dy = my - rotor.y;
-      if (dx * dx + dy * dy <= (rotor.radius + 12) * (rotor.radius + 12)) {
+      if (dx * dx + dy * dy <= (rotor.radius + 14) * (rotor.radius + 14)) {
         rotor.polarity *= -1;
+        if (!state.hintDismissed) {
+          state.hintDismissed = true;
+        }
         break;
       }
     }
@@ -163,7 +163,7 @@
       const p = state.particles[i];
 
       // Gentle reef-shelf channel restoring force
-      const nearestLane = [155, 270, 385].reduce((prev, curr) =>
+      const nearestLane = [190, 350].reduce((prev, curr) =>
         Math.abs(curr - p.y) < Math.abs(prev - p.y) ? curr : prev
       );
       p.vy += (nearestLane - p.y) * 1.4 * dt;
@@ -227,31 +227,43 @@
   function draw() {
     ctx.clearRect(0, 0, W, H);
 
-    // Deep reef background gradient
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#03101a");
-    bg.addColorStop(0.5, "#051b2b");
-    bg.addColorStop(1, "#03101a");
+    // Muted deep-sea background (low contrast to separate from usable objects)
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#020a12");
+    bg.addColorStop(0.5, "#04131f");
+    bg.addColorStop(1, "#020a12");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Bioluminescent reef shelves (channels)
-    const lanes = [155, 270, 385];
+    // Subtle background reef shelf silhouettes
+    ctx.fillStyle = "rgba(10, 34, 48, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, 440);
+    ctx.quadraticCurveTo(180, 395, 360, 445);
+    ctx.quadraticCurveTo(580, 490, 780, 430);
+    ctx.lineTo(W, 450);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bioluminescent reef shelves (two-node introductory channels)
+    const lanes = [190, 350];
     for (const y of lanes) {
-      ctx.strokeStyle = "rgba(45, 226, 230, 0.14)";
-      ctx.lineWidth = 44;
+      ctx.strokeStyle = "rgba(45, 226, 230, 0.16)";
+      ctx.lineWidth = 48;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(40, y);
-      ctx.lineTo(W - 110, y);
+      ctx.moveTo(50, y);
+      ctx.lineTo(W - 140, y);
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(94, 255, 179, 0.2)";
+      ctx.strokeStyle = "rgba(94, 255, 179, 0.25)";
       ctx.lineWidth = 2;
-      ctx.setLineDash([10, 14]);
+      ctx.setLineDash([12, 14]);
       ctx.beginPath();
-      ctx.moveTo(40, y);
-      ctx.lineTo(W - 110, y);
+      ctx.moveTo(50, y);
+      ctx.lineTo(W - 140, y);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -299,18 +311,44 @@
         ctx.stroke();
       }
 
+      // Brush contacts (top & bottom)
+      ctx.fillStyle = "#dff7ff";
+      ctx.fillRect(-10, -rotor.radius - 7, 20, 7);
+      ctx.fillRect(-10, rotor.radius, 20, 7);
+
       // Polarity indicator
       ctx.rotate(-rotor.angle);
       ctx.fillStyle = "#041019";
       ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = aligned ? "#5effb3" : "#ffd166";
-      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.font = "bold 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(rotor.polarity === 1 ? "+" : "−", 0, 1);
 
+      ctx.restore();
+    }
+
+    // First-interaction hint (removed after first flip)
+    if (state.running && !state.hintDismissed && state.rotors.length > 0) {
+      const r0 = state.rotors[0];
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 16, 25, 0.92)";
+      ctx.strokeStyle = "#2de2e6";
+      ctx.lineWidth = 1.5;
+      const hx = r0.x - 105;
+      const hy = r0.y - r0.radius - 46;
+      ctx.beginPath();
+      ctx.roundRect(hx, hy, 210, 28, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#dff7ff";
+      ctx.font = "600 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Click to flip brush contact", r0.x, hy + 14);
       ctx.restore();
     }
 
