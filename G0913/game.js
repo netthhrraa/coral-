@@ -122,6 +122,17 @@
     };
   }
 
+  const heldKeys = new Set();
+
+  function swapBrushes(rotor) {
+    if (!state.running || !rotor) return;
+    rotor.polarity *= -1;
+    rotor.state = rotor.polarity === state.tideDir ? "completed" : "selected";
+    if (!state.hintDismissed) {
+      state.hintDismissed = true;
+    }
+  }
+
   function toggleRotorAt(clientX, clientY) {
     if (!state.running) return;
     const { x: mx, y: my } = mapPointerToCanvas(clientX, clientY);
@@ -130,15 +141,32 @@
       const dx = mx - rotor.x;
       const dy = my - rotor.y;
       if (dx * dx + dy * dy <= (rotor.radius + 14) * (rotor.radius + 14)) {
-        rotor.polarity *= -1;
-        rotor.state = rotor.polarity === state.tideDir ? "completed" : "selected";
-        if (!state.hintDismissed) {
-          state.hintDismissed = true;
-        }
+        swapBrushes(rotor);
         break;
       }
     }
   }
+
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || heldKeys.has(e.code)) return;
+    heldKeys.add(e.code);
+
+    if (e.code === "Digit1") {
+      swapBrushes(state.rotors[0]);
+    } else if (e.code === "Digit2") {
+      swapBrushes(state.rotors[1]);
+    } else if (e.code === "KeyR" && !retryBtn.disabled) {
+      startGame();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    heldKeys.delete(e.code);
+  });
+
+  window.addEventListener("blur", () => {
+    heldKeys.clear();
+  });
 
   canvas.addEventListener("pointermove", (e) => {
     const { x, y } = mapPointerToCanvas(e.clientX, e.clientY);
@@ -327,7 +355,7 @@
     }
 
     // Draw commutator rotors with distinct idle, selected, and completed states
-    for (const rotor of state.rotors) {
+    state.rotors.forEach((rotor, idx) => {
       const aligned = rotor.polarity === state.tideDir;
       ctx.save();
       ctx.translate(rotor.x, rotor.y);
@@ -389,8 +417,13 @@
       ctx.textBaseline = "middle";
       ctx.fillText(rotor.polarity === 1 ? "+" : "−", 0, 1);
 
+      // Key binding badge below rotor
+      ctx.fillStyle = "rgba(126, 179, 201, 0.85)";
+      ctx.font = "600 11px Segoe UI, sans-serif";
+      ctx.fillText(`[${idx + 1}]`, 0, rotor.radius + 20);
+
       ctx.restore();
-    }
+    });
 
     // First-interaction hint (removed after first flip)
     if (state.running && !state.hintDismissed && state.rotors.length > 0) {
