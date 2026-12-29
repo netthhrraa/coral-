@@ -10,6 +10,7 @@
 
   const tidePhaseEl = document.getElementById("tide-phase");
   const dcFlowEl = document.getElementById("dc-flow");
+  const uninterruptedFlowEl = document.getElementById("uninterrupted-flow");
   const reefChargeEl = document.getElementById("reef-charge");
   const scoreEl = document.getElementById("score");
 
@@ -25,6 +26,7 @@
     score: 0,
     reefCharge: 100,
     dcFlow: 0,
+    uninterruptedFlowTime: 0,
     hintDismissed: false,
     particles: [],
     rotors: [],
@@ -72,6 +74,7 @@
     state.score = 0;
     state.reefCharge = 100;
     state.dcFlow = 0;
+    state.uninterruptedFlowTime = 0;
     state.hintDismissed = false;
     state.particles = [];
 
@@ -211,6 +214,13 @@
     const alignmentRatio = alignedCount / state.rotors.length;
     state.dcFlow = Math.round(alignmentRatio * 100);
 
+    // Track uninterrupted forward current (Level 1 rule)
+    if (alignmentRatio === 1) {
+      state.uninterruptedFlowTime += dt;
+    } else {
+      state.uninterruptedFlowTime = 0;
+    }
+
     // Update calcifying barriers
     for (const barrier of state.barriers) {
       if (alignmentRatio >= 0.66) {
@@ -292,6 +302,8 @@
     tidePhaseEl.textContent = state.tideDir === 1 ? "FLOOD →" : "← EBB";
     tidePhaseEl.style.color = state.tideDir === 1 ? "#2de2e6" : "#ffd166";
     dcFlowEl.textContent = `${state.dcFlow}%`;
+    uninterruptedFlowEl.textContent = `${state.uninterruptedFlowTime.toFixed(1)}s`;
+    uninterruptedFlowEl.style.color = state.uninterruptedFlowTime > 0 ? "#5effb3" : "#7eb3c9";
     reefChargeEl.textContent = `${Math.round(state.reefCharge)}%`;
     scoreEl.textContent = `${state.score}`;
   }
@@ -386,6 +398,17 @@
       }
       ctx.fill();
       ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Contact arc showing active brush conduction sector
+      ctx.beginPath();
+      ctx.arc(0, 0, rotor.radius + 4, -Math.PI * 0.35, Math.PI * 0.35);
+      ctx.strokeStyle = aligned ? "rgba(94, 255, 179, 0.9)" : "rgba(255, 209, 102, 0.55)";
+      ctx.lineWidth = aligned ? 4 : 2.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, rotor.radius + 4, Math.PI * 0.65, Math.PI * 1.35);
       ctx.stroke();
 
       // Spinning commutator blades
