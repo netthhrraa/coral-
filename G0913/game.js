@@ -21,6 +21,19 @@
   const W = canvas.width;
   const H = canvas.height;
 
+  const LEVEL_CONSTRAINTS = {
+    1: {
+      calcifyingBarriersActive: false,
+      growRate: 0,
+      dissolveRate: 0,
+    },
+    2: {
+      calcifyingBarriersActive: true,
+      growRate: 0.22,
+      dissolveRate: 0.25,
+    },
+  };
+
   const LEVEL_CONFIGS = {
     1: {
       lanes: [190, 350],
@@ -287,13 +300,32 @@
       state.uninterruptedFlowTime = 0;
     }
 
-    // Update calcifying barriers
-    for (const barrier of state.barriers) {
-      if (alignmentRatio >= 0.66) {
-        barrier.calcification = Math.max(0.05, barrier.calcification - dt * 0.18);
-      } else {
-        barrier.calcification = Math.min(1.0, barrier.calcification + dt * 0.14);
-      }
+    // Update calcifying barriers (Level 2 constraint stored separately)
+    const constraint = LEVEL_CONSTRAINTS[state.level];
+    if (constraint.calcifyingBarriersActive) {
+      state.barriers.forEach((barrier, idx) => {
+        const laneRotor = state.rotors[idx];
+        const laneAligned = laneRotor && laneRotor.polarity === state.tideDir;
+        if (laneAligned) {
+          barrier.calcification = Math.max(
+            0.05,
+            barrier.calcification - dt * constraint.dissolveRate
+          );
+        } else {
+          barrier.calcification = Math.min(
+            1.0,
+            barrier.calcification + dt * constraint.growRate
+          );
+          if (barrier.calcification >= 1.0 && !state.levelComplete) {
+            state.levelComplete = true;
+            state.result = "fail";
+            showResultOverlay(
+              false,
+              `Calcifying tide barrier sealed channel ${idx + 1}! Rapidly reposition rotors on tide reversal.`
+            );
+          }
+        }
+      });
     }
 
     // Update reef charge & score
