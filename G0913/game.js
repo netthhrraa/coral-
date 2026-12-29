@@ -70,6 +70,7 @@
     tidePeriod: 8.0, // seconds per half-cycle
     goalTime: 10.0,
     tideDir: 1, // 1 = flood (rightward), -1 = ebb (leftward)
+    tideWarning: false,
     score: 0,
     reefCharge: 100,
     dcFlow: 0,
@@ -123,6 +124,7 @@
     state.tidePeriod = cfg.tidePeriod;
     state.goalTime = cfg.goalTime;
     state.tideDir = 1;
+    state.tideWarning = false;
     state.score = 0;
     state.reefCharge = 100;
     state.dcFlow = 0;
@@ -260,6 +262,9 @@
     state.time += dt;
     const cyclePos = (state.time % (state.tidePeriod * 2)) / state.tidePeriod;
     state.tideDir = cyclePos < 1 ? 1 : -1;
+    const phaseProgress = cyclePos % 1;
+    const timeToFlip = (1 - phaseProgress) * state.tidePeriod;
+    state.tideWarning = timeToFlip <= 1.5;
 
     // Spawn current particles
     if (state.particles.length < 110 && Math.random() < 0.45) {
@@ -467,17 +472,51 @@
       ctx.setLineDash([]);
     }
 
-    // Draw calcifying tide barriers
-    for (const b of state.barriers) {
+    // Draw calcifying tide barriers with warning, active, and recovery windows
+    state.barriers.forEach((b, idx) => {
       const r = b.radius * (0.4 + b.calcification * 0.8);
+      const laneRotor = state.rotors[idx];
+      const recovering = laneRotor && laneRotor.polarity === state.tideDir;
       ctx.save();
       ctx.beginPath();
       ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 107, 139, ${0.18 + b.calcification * 0.45})`;
+      if (recovering) {
+        ctx.fillStyle = `rgba(94, 255, 179, ${0.12 + b.calcification * 0.25})`;
+        ctx.strokeStyle = "#5effb3";
+      } else if (state.tideWarning) {
+        ctx.fillStyle = `rgba(255, 209, 102, ${0.2 + b.calcification * 0.4})`;
+        ctx.strokeStyle = "#ffd166";
+      } else {
+        ctx.fillStyle = `rgba(255, 107, 139, ${0.22 + b.calcification * 0.5})`;
+        ctx.strokeStyle = "#ff6b8b";
+      }
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "rgba(255, 107, 139, 0.85)";
+      ctx.lineWidth = 2.5;
       ctx.stroke();
+
+      ctx.fillStyle = "#dff7ff";
+      ctx.font = "bold 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${Math.round(b.calcification * 100)}%`, b.x, b.y);
+      ctx.restore();
+    });
+
+    // Visible tide-reversal warning banner
+    if (state.running && state.tideWarning && !state.levelComplete) {
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 209, 102, 0.16)";
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 120, 14, 240, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("⚠ TIDE REVERSAL IMMINENT", W / 2, 27);
       ctx.restore();
     }
 
