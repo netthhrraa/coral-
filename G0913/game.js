@@ -143,7 +143,8 @@
     for (const rotor of state.rotors) {
       const dx = mx - rotor.x;
       const dy = my - rotor.y;
-      if (dx * dx + dy * dy <= (rotor.radius + 14) * (rotor.radius + 14)) {
+      const hitRadius = rotor.shape.radius;
+      if (dx * dx + dy * dy <= hitRadius * hitRadius) {
         swapBrushes(rotor);
         break;
       }
@@ -285,10 +286,14 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      // Core absorption
+      // Core absorption (prevent double credit per particle)
       const cdx = p.x - state.core.x;
       const cdy = p.y - state.core.y;
-      if (cdx * cdx + cdy * cdy < state.core.radius * state.core.radius) {
+      if (!p.credited && cdx * cdx + cdy * cdy < state.core.radius * state.core.radius) {
+        p.credited = true;
+        if (p.rectified) {
+          state.score += 1;
+        }
         state.particles.splice(i, 1);
         continue;
       }
