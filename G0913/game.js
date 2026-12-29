@@ -11,11 +11,13 @@
   const tidePhaseEl = document.getElementById("tide-phase");
   const dcFlowEl = document.getElementById("dc-flow");
   const uninterruptedFlowEl = document.getElementById("uninterrupted-flow");
+  const elapsedTimeEl = document.getElementById("elapsed-time");
   const reefChargeEl = document.getElementById("reef-charge");
   const scoreEl = document.getElementById("score");
 
   const W = canvas.width;
   const H = canvas.height;
+  const GOAL_UNINTERRUPTED = 10.0;
 
   const state = {
     running: false,
@@ -27,6 +29,7 @@
     reefCharge: 100,
     dcFlow: 0,
     uninterruptedFlowTime: 0,
+    levelComplete: false,
     hintDismissed: false,
     particles: [],
     rotors: [],
@@ -75,6 +78,7 @@
     state.reefCharge = 100;
     state.dcFlow = 0;
     state.uninterruptedFlowTime = 0;
+    state.levelComplete = false;
     state.hintDismissed = false;
     state.particles = [];
 
@@ -186,7 +190,7 @@
   overlayStartBtn.addEventListener("click", startGame);
 
   function update(dt) {
-    if (!state.running) return;
+    if (!state.running || state.levelComplete) return;
 
     state.time += dt;
     const cyclePos = (state.time % (state.tidePeriod * 2)) / state.tidePeriod;
@@ -218,6 +222,10 @@
     // Track uninterrupted forward current (Level 1 rule)
     if (alignmentRatio === 1) {
       state.uninterruptedFlowTime += dt;
+      if (state.uninterruptedFlowTime >= GOAL_UNINTERRUPTED) {
+        state.uninterruptedFlowTime = GOAL_UNINTERRUPTED;
+        state.levelComplete = true;
+      }
     } else {
       state.uninterruptedFlowTime = 0;
     }
@@ -303,12 +311,17 @@
       }
     }
 
-    // Update HUD
+    // Update HUD (frozen once levelComplete is true)
     tidePhaseEl.textContent = state.tideDir === 1 ? "FLOOD →" : "← EBB";
     tidePhaseEl.style.color = state.tideDir === 1 ? "#2de2e6" : "#ffd166";
     dcFlowEl.textContent = `${state.dcFlow}%`;
-    uninterruptedFlowEl.textContent = `${state.uninterruptedFlowTime.toFixed(1)}s`;
-    uninterruptedFlowEl.style.color = state.uninterruptedFlowTime > 0 ? "#5effb3" : "#7eb3c9";
+    uninterruptedFlowEl.textContent = `${Math.min(GOAL_UNINTERRUPTED, state.uninterruptedFlowTime).toFixed(1)} / ${GOAL_UNINTERRUPTED.toFixed(1)}s`;
+    uninterruptedFlowEl.style.color = state.levelComplete
+      ? "#5effb3"
+      : state.uninterruptedFlowTime > 0
+      ? "#5effb3"
+      : "#7eb3c9";
+    elapsedTimeEl.textContent = `${state.time.toFixed(1)}s`;
     reefChargeEl.textContent = `${Math.round(state.reefCharge)}%`;
     scoreEl.textContent = `${state.score}`;
   }
