@@ -6,6 +6,8 @@
   const retryBtn = document.getElementById("retry-btn");
   const overlayStartBtn = document.getElementById("overlay-start-btn");
   const overlay = document.getElementById("overlay");
+  const overlayTitle = overlay.querySelector("h2");
+  const overlayBody = overlay.querySelector("p");
   const pointerReadoutEl = document.getElementById("pointer-readout");
 
   const tidePhaseEl = document.getElementById("tide-phase");
@@ -30,6 +32,7 @@
     dcFlow: 0,
     uninterruptedFlowTime: 0,
     levelComplete: false,
+    result: null, // "win" | "fail" | null
     hintDismissed: false,
     particles: [],
     rotors: [],
@@ -79,6 +82,7 @@
     state.dcFlow = 0;
     state.uninterruptedFlowTime = 0;
     state.levelComplete = false;
+    state.result = null;
     state.hintDismissed = false;
     state.particles = [];
 
@@ -109,6 +113,14 @@
       rectified: false,
       life: 1,
     });
+  }
+
+  function showResultOverlay(isWin, reason) {
+    overlayTitle.textContent = isWin ? "Level 1 Complete" : "Simulation Failed";
+    overlayTitle.style.color = isWin ? "#5effb3" : "#ff6b8b";
+    overlayBody.textContent = reason;
+    overlayStartBtn.textContent = "Retry";
+    overlay.classList.remove("hidden");
   }
 
   function startGame() {
@@ -225,6 +237,11 @@
       if (state.uninterruptedFlowTime >= GOAL_UNINTERRUPTED) {
         state.uninterruptedFlowTime = GOAL_UNINTERRUPTED;
         state.levelComplete = true;
+        state.result = "win";
+        showResultOverlay(
+          true,
+          `Sustained ${GOAL_UNINTERRUPTED.toFixed(1)}s of uninterrupted direct current! Score: ${state.score}.`
+        );
       }
     } else {
       state.uninterruptedFlowTime = 0;
@@ -245,6 +262,14 @@
       state.score += Math.round(dt * 25 * alignmentRatio);
     } else {
       state.reefCharge = Math.max(0, state.reefCharge - dt * 10);
+      if (state.reefCharge <= 0 && !state.levelComplete) {
+        state.levelComplete = true;
+        state.result = "fail";
+        showResultOverlay(
+          false,
+          "Reef Charge depleted — direct current stalled too long."
+        );
+      }
     }
 
     state.core.pulse += dt * (2 + alignmentRatio * 4);
