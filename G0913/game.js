@@ -32,6 +32,40 @@
     core: { x: W - 105, y: H / 2, radius: 42, pulse: 0 },
   };
 
+  function createCommutatorNode(x, y, radius, initialPolarity) {
+    const resetValue = {
+      x,
+      y,
+      polarity: initialPolarity,
+      angle: 0,
+      speed: 0,
+      state: "idle",
+    };
+    return {
+      x: resetValue.x,
+      y: resetValue.y,
+      radius,
+      shape: { type: "circle", radius },
+      polarity: resetValue.polarity,
+      angle: resetValue.angle,
+      speed: resetValue.speed,
+      state: resetValue.state, // "idle" | "selected" | "completed"
+      resetValue,
+    };
+  }
+
+  function resetInteractiveObjects() {
+    for (const rotor of state.rotors) {
+      const rv = rotor.resetValue;
+      rotor.x = rv.x;
+      rotor.y = rv.y;
+      rotor.polarity = rv.polarity;
+      rotor.angle = rv.angle;
+      rotor.speed = rv.speed;
+      rotor.state = rv.state;
+    }
+  }
+
   function initEntities() {
     state.time = 0;
     state.tideDir = 1;
@@ -42,12 +76,16 @@
     state.particles = [];
 
     // Introductory two-node commutator along bioluminescent reef shelves
-    state.rotors = [
-      { x: 300, y: 190, radius: 42, angle: 0, polarity: 1, speed: 0 },
-      { x: 540, y: 350, radius: 42, angle: 0, polarity: 1, speed: 0 },
-    ];
+    if (state.rotors.length === 0) {
+      state.rotors = [
+        createCommutatorNode(300, 190, 42, 1),
+        createCommutatorNode(540, 350, 42, 1),
+      ];
+    } else {
+      resetInteractiveObjects();
+    }
 
-    // Later hazards (calcifying tide barriers) remain inactive in Step 03
+    // Later hazards (calcifying tide barriers) remain inactive in Step 04
     state.barriers = [];
   }
 
@@ -93,6 +131,7 @@
       const dy = my - rotor.y;
       if (dx * dx + dy * dy <= (rotor.radius + 14) * (rotor.radius + 14)) {
         rotor.polarity *= -1;
+        rotor.state = rotor.polarity === state.tideDir ? "completed" : "selected";
         if (!state.hintDismissed) {
           state.hintDismissed = true;
         }
@@ -130,7 +169,12 @@
     let alignedCount = 0;
     for (const rotor of state.rotors) {
       const aligned = rotor.polarity === state.tideDir;
-      if (aligned) alignedCount += 1;
+      if (aligned) {
+        alignedCount += 1;
+        rotor.state = "completed";
+      } else if (rotor.state !== "selected") {
+        rotor.state = "idle";
+      }
       const targetSpeed = aligned ? 3.2 * state.tideDir : -1.1 * state.tideDir;
       rotor.speed += (targetSpeed - rotor.speed) * Math.min(1, dt * 6);
       rotor.angle += rotor.speed * dt;
@@ -282,21 +326,38 @@
       ctx.restore();
     }
 
-    // Draw commutator rotors
+    // Draw commutator rotors with distinct idle, selected, and completed states
     for (const rotor of state.rotors) {
       const aligned = rotor.polarity === state.tideDir;
       ctx.save();
       ctx.translate(rotor.x, rotor.y);
 
+      // Selection halo for selected state
+      if (rotor.state === "selected") {
+        ctx.beginPath();
+        ctx.arc(0, 0, rotor.radius + 8, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
       // Outer glow ring
       ctx.beginPath();
       ctx.arc(0, 0, rotor.radius, 0, Math.PI * 2);
-      ctx.fillStyle = aligned
-        ? "rgba(94, 255, 179, 0.16)"
-        : "rgba(255, 209, 102, 0.14)";
+      if (rotor.state === "completed") {
+        ctx.fillStyle = "rgba(94, 255, 179, 0.22)";
+        ctx.strokeStyle = "#5effb3";
+      } else if (rotor.state === "selected") {
+        ctx.fillStyle = "rgba(255, 209, 102, 0.18)";
+        ctx.strokeStyle = "#ffd166";
+      } else {
+        ctx.fillStyle = "rgba(45, 226, 230, 0.12)";
+        ctx.strokeStyle = "#2de2e6";
+      }
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = aligned ? "#5effb3" : "#ffd166";
       ctx.stroke();
 
       // Spinning commutator blades
