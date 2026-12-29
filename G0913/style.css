@@ -24,12 +24,15 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 12px;
+  overflow: hidden;
 }
 
 .app-shell {
-  width: 100%;
-  max-width: 940px;
+  width: min(960px, 100vw - 24px);
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
   background: rgba(8, 28, 43, 0.9);
   border: 1px solid var(--border-glow);
   border-radius: 16px;
@@ -119,18 +122,77 @@ body {
   transform: translateY(0);
 }
 
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-secondary {
+  appearance: none;
+  border: 1px solid rgba(126, 179, 201, 0.45);
+  background: rgba(126, 179, 201, 0.12);
+  color: var(--text-main);
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: rgba(126, 179, 201, 0.24);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .stage-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 900 / 540;
+  flex: 1 1 auto;
+  min-height: 0;
+  aspect-ratio: 960 / 540;
+  max-height: calc(100vh - 140px);
   background: #030c14;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 #game-canvas {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
   cursor: pointer;
+}
+
+.instructions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  background: rgba(4, 16, 25, 0.85);
+  border-top: 1px solid var(--border-glow);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.instructions-bar strong {
+  color: var(--text-main);
+}
+
+.pointer-readout {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: var(--accent-cyan);
 }
 
 .overlay {

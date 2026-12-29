@@ -3,8 +3,10 @@
   const ctx = canvas.getContext("2d");
 
   const startBtn = document.getElementById("start-btn");
+  const retryBtn = document.getElementById("retry-btn");
   const overlayStartBtn = document.getElementById("overlay-start-btn");
   const overlay = document.getElementById("overlay");
+  const pointerReadoutEl = document.getElementById("pointer-readout");
 
   const tidePhaseEl = document.getElementById("tide-phase");
   const dcFlowEl = document.getElementById("dc-flow");
@@ -72,15 +74,22 @@
     state.running = true;
     overlay.classList.add("hidden");
     startBtn.textContent = "Restart";
+    retryBtn.disabled = false;
+  }
+
+  function mapPointerToCanvas(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    return {
+      x: Math.max(0, Math.min(W, (clientX - rect.left) * scaleX)),
+      y: Math.max(0, Math.min(H, (clientY - rect.top) * scaleY)),
+    };
   }
 
   function toggleRotorAt(clientX, clientY) {
     if (!state.running) return;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = W / rect.width;
-    const scaleY = H / rect.height;
-    const mx = (clientX - rect.left) * scaleX;
-    const my = (clientY - rect.top) * scaleY;
+    const { x: mx, y: my } = mapPointerToCanvas(clientX, clientY);
 
     for (const rotor of state.rotors) {
       const dx = mx - rotor.x;
@@ -92,11 +101,17 @@
     }
   }
 
+  canvas.addEventListener("pointermove", (e) => {
+    const { x, y } = mapPointerToCanvas(e.clientX, e.clientY);
+    pointerReadoutEl.textContent = `Canvas: ${Math.round(x)}, ${Math.round(y)} / ${W}×${H}`;
+  });
+
   canvas.addEventListener("click", (e) => {
     toggleRotorAt(e.clientX, e.clientY);
   });
 
   startBtn.addEventListener("click", startGame);
+  retryBtn.addEventListener("click", startGame);
   overlayStartBtn.addEventListener("click", startGame);
 
   function update(dt) {
@@ -323,6 +338,25 @@
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fillStyle = p.rectified ? "#5effb3" : "#2de2e6";
       ctx.fill();
+    }
+
+    // Subtle corner brackets for 960x540 bounds verification
+    ctx.strokeStyle = "rgba(45, 226, 230, 0.35)";
+    ctx.lineWidth = 2;
+    const m = 10;
+    const len = 14;
+    const corners = [
+      [m, m, 1, 1],
+      [W - m, m, -1, 1],
+      [m, H - m, 1, -1],
+      [W - m, H - m, -1, -1],
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + sy * len);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + sx * len, cy);
+      ctx.stroke();
     }
   }
 
